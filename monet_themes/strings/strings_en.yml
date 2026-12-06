@@ -1,0 +1,27 @@
+plugin_description: "Dynamic Monet and AMOLED themes from three base colors: pick colors, and they spread across windows, dialogs, chat, lists and wallpaper."
+style_header: Theme
+enable: Enable theme
+enable_sub: "When disabled, the original colors are restored"
+style: Variant
+style_monet_dark: Monet · dark
+style_amoled: AMOLED · pure black
+style_monet_light: Monet · light
+preview_label: Base colors
+colors_hint: "Three base colors are distributed across the interface automatically."
+colors_header: Base colors
+accent: Accent
+secondary: Outgoing / highlight
+tertiary: Surfaces / wallpaper
+color_sub: "HEX color, e.g. #4FA3FF"
+preset: Preset
+preset_custom: Custom
+preset_ocean: Ocean
+preset_sunset: Sunset
+preset_forest: Forest
+preset_rose: Rose
+preset_graphite: Graphite
+apply: Apply now
+reset: Reset colors
+reset_sub: Return to the default palette
+applied: Theme applied
+apply_failed: "Failed to apply theme, see logcat"
