@@ -1,0 +1,27 @@
+plugin_description: "Динамические Monet- и AMOLED-темы из трёх базовых цветов: задайте цвета — они сами распределятся по окнам, диалогам, чату, спискам и обоям."
+style_header: Тема
+enable: Включить тему
+enable_sub: "При выключении восстанавливаются исходные цвета"
+style: Вариант
+style_monet_dark: Monet · тёмная
+style_amoled: AMOLED · чистый чёрный
+style_monet_light: Monet · светлая
+preview_label: Базовые цвета
+colors_hint: "Три базовых цвета автоматически распределяются по интерфейсу."
+colors_header: Базовые цвета
+accent: Акцент
+secondary: Исходящие / выделение
+tertiary: Поверхности / обои
+color_sub: "HEX-цвет, например #4FA3FF"
+preset: Пресет
+preset_custom: Свой
+preset_ocean: Океан
+preset_sunset: Закат
+preset_forest: Лес
+preset_rose: Роза
+preset_graphite: Графит
+apply: Применить сейчас
+reset: Сбросить цвета
+reset_sub: Вернуть стандартную палитру
+applied: Тема применена
+apply_failed: "Не удалось применить тему, смотрите logcat"
