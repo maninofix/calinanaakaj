@@ -72,6 +72,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(
 .teamcard{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;
  padding:6px 12px;margin:3px;cursor:pointer;background:#141824}
 .teamcard.active{outline:2px solid var(--gold)}
+.sw{width:26px;height:26px;border-radius:6px;border:2px solid var(--line);cursor:pointer;display:inline-block;margin:2px}.sw.active{outline:2px solid var(--gold)}
 .tdot{width:14px;height:14px;border-radius:3px}
 #resTable{width:100%;border-collapse:collapse;font-size:14px}
 #resTable td,#resTable th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
@@ -94,6 +95,7 @@ tr.me td{background:rgba(255,209,46,.08)}
   <div class="hpanel" id="hLap"></div>
   <div class="hpanel" id="hPos"><div class="p">–</div><div class="t">ПОЗИЦИЯ</div></div>
   <div class="hpanel" id="hTimes"></div>
+  <div class="hpanel" id="hTyre" style="left:calc(12px + env(safe-area-inset-left));top:calc(150px + env(safe-area-inset-top));font-size:12px"></div>
   <div class="hpanel" id="hSpeed"><div class="v">0</div><div class="g">N</div><div class="u">км/ч</div></div>
   <canvas id="minimap" width="300" height="220"></canvas>
   <div id="camname"></div>
@@ -111,12 +113,14 @@ tr.me td{background:rgba(255,209,46,.08)}
 <div class="tbtn hide" id="tGas">ГАЗ</div>
 <div class="tbtn" id="tCam" title="Камера">🎥</div>
 <div class="tbtn" id="tPause" title="Пауза">⏸</div>
+<div class="tbtn hide" id="tPit" title="Пит-стоп (X)" style="right:calc(212px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:72px;height:88px;font-size:15px">🛞</div>
 
 <div class="menu" id="menu">
   <div class="mcard">
     <h1>APEX GRAND PRIX 3D</h1>
-    <p class="dim">Трасса «Лаго Вердес» • открытые ассеты • работает в браузере и как APK</p>
-    <h2>Команда</h2><div class="row" id="teamRow"></div>
+    <p class="dim">12 команд • 24 пилота • шины и пит-стопы • открытые ассеты • работает в браузере и как APK</p>
+    <h2>Команда (12)</h2><div class="row" id="teamRow"></div>
+    <h2>Пилот</h2><div class="row" id="drvRow"></div>
     <h2>Ливрея</h2>
     <div class="livrow">
       <div class="livprev" id="livPrev"></div>
@@ -128,7 +132,14 @@ tr.me td{background:rgba(255,209,46,.08)}
         <button class="btn small" id="livReset">Сброс</button>
       </div>
     </div>
+    <h2>Узор</h2><div class="row" id="patRow"></div>
+    <h2>Быстрые цвета</h2>
+    <div class="row" id="colRow1"></div>
+    <div class="row" id="colRow2"></div>
+    <p class="dim">Клик по цвету — применить к своему болиду, повторный — вернуть командный.</p>
     <p class="dim">Накладка применяется к болиду как текстура (как кастом-ливреи в мобильных гонках). Сохраняется в игре.</p>
+    <h2>Стартовые шины</h2>
+    <div class="row" id="tyreRow"></div>
     <h2>Дистанция</h2>
     <div class="row" id="lapRow"></div>
     <h2>Звук</h2>
@@ -136,7 +147,7 @@ tr.me td{background:rgba(255,209,46,.08)}
     <div style="margin-top:22px">
       <button class="btn primary" style="font-size:18px;padding:13px 34px" id="btnStart">НА СТАРТ! →</button>
     </div>
-    <p class="dim" style="margin-top:12px">Клавиатура: ←/→ или A/D — руль, ↑/W — газ, ↓/S — тормоз, 1–5 — камеры, R — рестарт, P — пауза. На телефоне — кнопки на экране.</p>
+    <p class="dim" style="margin-top:12px">Клавиатура: ←/→ или A/D — руль, ↑/W — газ, ↓/S — тормоз, 1–5 — камеры, R — рестарт, P — пауза, X — пит-стоп. На телефоне — кнопки на экране.</p>
   </div>
 </div>
 
@@ -148,7 +159,7 @@ tr.me td{background:rgba(255,209,46,.08)}
       <button class="btn" id="btnRestart">↻ Заново</button>
       <button class="btn" id="btnToMenu">В меню</button>
     </div>
-    <p class="dim">Камеры: 1 — погоня, 2 — борт, 3 — ТВ, 4 — вертолёт, 5 — свободная (мышь/палец — вращение, колесо/щипок — зум)</p>
+    <p class="dim">Камеры: 1 — погоня, 2 — борт, 3 — ТВ, 4 — вертолёт, 5 — свободная (мышь/палец — вращение, колесо/щипок — зум) • X — пит-стоп</p>
   </div>
 </div>
 

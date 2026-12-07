@@ -2,17 +2,22 @@ import * as THREE from './vendor/three.module.js';
 
 /* ═══════════════════ ДАННЫЕ ═══════════════════ */
 const TEAMS=[
- {name:"Scuderia Volta",   c1:"#e10600",c2:"#ffffff",num:1},
- {name:"Falcon Apex",      c1:"#d81f26",c2:"#f5f5f5",num:7},
- {name:"Nordwind",         c1:"#b8bec6",c2:"#00a19c",num:11},
- {name:"Élan GP",          c1:"#1e4fd8",c2:"#ffffff",num:15},
- {name:"Sakura Dynamics",  c1:"#f4f4f4",c2:"#ff7a00",num:19},
- {name:"Vortex Racing",    c1:"#14213d",c2:"#e63946",num:23},
- {name:"Samba Motors",     c1:"#009739",c2:"#ffdf00",num:35},
- {name:"Kestrel GP",       c1:"#00b3a4",c2:"#0d1b1a",num:39},
- {name:"Aurora Racing",    c1:"#7ec8e3",c2:"#ffffff",num:43},
- {name:"Zephyr GP",        c1:"#6a2c91",c2:"#f0e6ff",num:47}];
-const DRIVERS=["М. Белланди","О. Грант","Й. Крюгер","А. Мерсье","Х. Сасаки","Т. Брукс","Г. Рамос","Л. Картер","Э. Виртанен","М. Хофер"];
+ {name:"Scuderia Volta", c1:"#e10600",c2:"#ffffff",std:0,nums:[1,2],  drivers:["М. Белланди","Л. Ферранти"]},
+ {name:"Falcon Apex",    c1:"#d81f26",c2:"#f5f5f5",std:1,nums:[7,8],  drivers:["О. Грант","Д. Уокер"]},
+ {name:"Nordwind",       c1:"#b8bec6",c2:"#00a19c",std:3,nums:[11,12],drivers:["Й. Крюгер","Ф. Ланге"]},
+ {name:"Élan GP",        c1:"#1e4fd8",c2:"#ffffff",std:0,nums:[15,16],drivers:["А. Мерсье","П. Ру"]},
+ {name:"Sakura Dynamics",c1:"#f4f4f4",c2:"#ff7a00",std:1,nums:[19,20],drivers:["Х. Сасаки","К. Танака"]},
+ {name:"Vortex Racing",  c1:"#14213d",c2:"#e63946",std:3,nums:[23,24],drivers:["Т. Брукс","Р. Эванс"]},
+ {name:"Samba Motors",   c1:"#009739",c2:"#ffdf00",std:4,nums:[35,36],drivers:["Г. Рамос","Ж. Оливейра"]},
+ {name:"Kestrel GP",     c1:"#00b3a4",c2:"#0d1b1a",std:2,nums:[39,40],drivers:["Л. Картер","С. Дрейк"]},
+ {name:"Aurora Racing",  c1:"#7ec8e3",c2:"#ffffff",std:0,nums:[43,44],drivers:["Э. Виртанен","Ю. Койву"]},
+ {name:"Zephyr GP",      c1:"#6a2c91",c2:"#f0e6ff",std:3,nums:[47,48],drivers:["М. Хофер","Н. Грубер"]},
+ {name:"Boreal GP",      c1:"#ff7a00",c2:"#101820",std:1,nums:[55,56],drivers:["С. Халонен","А. Ниеми"]},
+ {name:"Sirocco",        c1:"#ffd12e",c2:"#14213d",std:5,nums:[63,64],drivers:["О. Хаддад","Т. Нуар"]}];
+const TYRES={
+ S:{grip:1.045,wear:1.55,label:"SOFT",  color:"#ff3b30"},
+ M:{grip:1.0,  wear:1.0, label:"MEDIUM",color:"#ffd12e"},
+ H:{grip:0.958,wear:0.6, label:"HARD",  color:"#f2f2f2"}};
 const CAMS=[
  {id:"chase", name:"Погоня"},
  {id:"onboard",name:"Борт"},
@@ -87,7 +92,8 @@ function stepCar(c,inp,dt,td){
  const target=THREE.MathUtils.clamp(inp.steer,-1,1)*maxSteer;
  c.steer+=(target-c.steer)*Math.min(1,dt*10);
  const latA=c.v*c.v*Math.abs(Math.tan(c.steer))/WHEELBASE;
- const grip=Math.min(1,36*gripMul/Math.max(8,latA));
+ const tg=c.tyre?TYRES[c.tyre.cp].grip*(1-0.26*c.tyre.wear):1;
+ const grip=Math.min(1,36*gripMul*tg/Math.max(8,latA));
  const yaw=(c.v/WHEELBASE)*Math.tan(c.steer)*grip*dt;
  c.h+=yaw;
  const slip=THREE.MathUtils.clamp((latA-30)/60,0,1);
@@ -115,30 +121,39 @@ function speedForCurvature(curv,skill){
 /* ═══════════════════ AI ═══════════════════ */
 function aiControl(c,td,race){
  const pts=td.pts,N=td.N;
+ const sk=c.skill*(c.tyre?TYRES[c.tyre.cp].grip*(1-0.26*c.tyre.wear):1);
  const lookIdx=(c.si+Math.round(Math.max(6,c.v*0.6)/td.step))%N;
  const p=pts[lookIdx];
- const tx=p.p.x+p.n.x*p.race,tz=p.p.z+p.n.z*p.race;
+ let latT=THREE.MathUtils.clamp(p.race+c.aiOffset*0.9,-4.6,4.6);
+ let vT=VMAX;
+ for(let d=10;d<=70;d+=12){
+  const i=(c.si+Math.round(d/td.step))%N;
+  vT=Math.min(vT,speedForCurvature(pts[i].curv,sk));}
+ const ahead=carAheadOf(race,td,c);
+ let blocked=false;
+ if(ahead){
+  const sep=Math.abs(c.lat-ahead.lat);
+  blocked=(ahead.gap<12||sep<2.4)&&ahead.gap<25;
+  if(blocked)vT=Math.min(vT,ahead.v+(ahead.gap-8)*0.9);
+  if(ahead.gap<18&&ahead.v<c.v+6){
+   const away=(c.lat>=ahead.lat)?1:-1;
+   latT=THREE.MathUtils.clamp(latT+away*2.4,-4.8,4.8);}}
+ if(c.v<3&&ahead&&ahead.v<3){
+  vT=Math.max(vT,11);
+  latT=THREE.MathUtils.clamp(latT+((c.lat>=ahead.lat)?2.4:-2.4),-4.8,4.8);}
+ if(race.sc>0)vT=Math.min(vT,26);
+ const tx=p.p.x+p.n.x*latT,tz=p.p.z+p.n.z*latT;
  const dx=tx-c.x,dz=tz-c.z;
  const ang=Math.atan2(dx,dz)-c.h;
  const a2=Math.atan2(Math.sin(ang),Math.cos(ang));
  const steer=THREE.MathUtils.clamp(a2*2.2,-1,1);
- // целевая скорость: минимум по следующим ~70 м
- let vT=VMAX;
- for(let d=10;d<=70;d+=12){
-  const i=(c.si+Math.round(d/td.step))%N;
-  vT=Math.min(vT,speedForCurvature(pts[i].curv,c.skill));}
- // не влететь в впереди идущего
- const ahead=carAheadOf(race,td,c);
- if(ahead&&ahead.gap<10)vT=Math.min(vT,ahead.v+(ahead.gap-4)*1.4);
- if(race.sc>0)vT=Math.min(vT,26);
  const throttle=c.v<vT-0.4?1:0;
  const brake=c.v>vT+1.2?Math.min(1,(c.v-vT)*0.14):0;
- // атака при борьбе
  let atk=0;
- if(ahead&&ahead.gap<6)atk=0.1;
+ if(ahead&&ahead.gap<12+8*c.aggr&&!blocked)atk=0.08+0.12*c.aggr;
  return {steer,throttle:Math.min(1,throttle+atk),brake};}
 
-/* ═══════════════════ ТЕКСТУРЫ (canvas, процедурные) ═══════════════════ */
+/* ═/* ═══════════════════ ТЕКСТУРЫ (canvas, процедурные) ═══════════════════ */
 function cnv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 function tex(canvas,rx,ry){
  const t=new THREE.CanvasTexture(canvas);
@@ -186,23 +201,24 @@ function skyTex(){
  gr.addColorStop(0,'#7db4e8');gr.addColorStop(.55,'#b8d8f2');gr.addColorStop(.8,'#e8f0f8');gr.addColorStop(1,'#cfe0c8');
  g.fillStyle=gr;g.fillRect(0,0,16,256);
  return c;}
-function liveryCanvas(ti,li,baseImg){
+function liveryCanvas(ti,li,baseImg,ov){
  const t=TEAMS[ti];
+ const c1=(ov&&ov.c1)||t.c1,c2=(ov&&ov.c2)||t.c2;
+ const num=(ov&&ov.num!==undefined)?ov.num:t.nums[0];
+ const pat=(li===undefined||li===null||li<0)?(t.std||0):li%6;
  const c=cnv(512,256),g=c.getContext('2d');
- g.fillStyle=t.c1;g.fillRect(0,0,512,256);
- const pat=li%6;
- if(pat===0){g.fillStyle=t.c2;g.fillRect(0,150,512,34);g.fillRect(0,40,512,12);}
- else if(pat===1){g.fillStyle=t.c2;for(let x=-64;x<512;x+=96){g.beginPath();g.moveTo(x,256);g.lineTo(x+48,90);g.lineTo(x+96,90);g.lineTo(x+48,256);g.fill();}}
- else if(pat===2){g.fillStyle=t.c2;for(let i=0;i<40;i++){const x=Math.random()*512,y=Math.random()*256;g.beginPath();g.ellipse(x,y,14+Math.random()*26,8+Math.random()*14,Math.random()*3,0,7);g.fill();}}
- else if(pat===3){g.fillStyle=t.c2;g.fillRect(256,0,256,256);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(240,0,16,256);}
- else if(pat===4){g.strokeStyle=t.c2;g.lineWidth=14;for(let y=30;y<256;y+=52){g.beginPath();for(let x=0;x<=512;x+=16)g.lineTo(x,y+Math.sin(x*0.03)*14);g.stroke();}}
- else{for(let x=0;x<512;x+=64)for(let y=0;y<256;y+=64){g.fillStyle=((x+y)/64)%2?t.c2:t.c1;g.fillRect(x,y,64,64);}g.fillStyle=t.c1;g.fillRect(0,96,512,64);}
+ g.fillStyle=c1;g.fillRect(0,0,512,256);
+ if(pat===0){g.fillStyle=c2;g.fillRect(0,150,512,34);g.fillRect(0,40,512,12);}
+ else if(pat===1){g.fillStyle=c2;for(let x=-64;x<512;x+=96){g.beginPath();g.moveTo(x,256);g.lineTo(x+48,90);g.lineTo(x+96,90);g.lineTo(x+48,256);g.fill();}}
+ else if(pat===2){g.fillStyle=c2;let sd=(ti*97+13)%2147483041+1;for(let i=0;i<40;i++){sd=(sd*16807)%2147483647;g.beginPath();g.ellipse(sd%512,(sd>>3)%256,14+sd%26,8+(sd>>5)%14,(sd%31)/10,0,7);g.fill();}}
+ else if(pat===3){g.fillStyle=c2;g.fillRect(256,0,256,256);g.fillStyle='rgba(0,0,0,.18)';g.fillRect(240,0,16,256);}
+ else if(pat===4){g.strokeStyle=c2;g.lineWidth=14;for(let y=30;y<256;y+=52){g.beginPath();for(let x=0;x<=512;x+=16)g.lineTo(x,y+Math.sin(x*0.03)*14);g.stroke();}}
+ else{for(let x=0;x<512;x+=64)for(let y=0;y<256;y+=64){g.fillStyle=((x+y)/64)%2?c2:c1;g.fillRect(x,y,64,64);}g.fillStyle=c1;g.fillRect(0,96,512,64);}
  g.fillStyle='rgba(255,255,255,.9)';g.font='bold 44px Arial';g.fillText('APEX',16,60);
  g.fillStyle='rgba(0,0,0,.55)';g.font='bold 30px Arial';g.fillText(t.name.toUpperCase(),150,238);
- // номер в круге
  g.fillStyle='#fff';g.beginPath();g.arc(452,196,34,0,7);g.fill();
- g.fillStyle='#111';g.font='bold 44px Arial';g.textAlign='center';g.fillText(String(t.num),452,212);g.textAlign='left';
- if(baseImg){g.globalAlpha=1;g.drawImage(baseImg,0,0,512,256);}
+ g.fillStyle='#111';g.font='bold 44px Arial';g.textAlign='center';g.fillText(String(num),452,212);g.textAlign='left';
+ if(baseImg){g.drawImage(baseImg,0,0,512,256);}
  return c;}
 
 /* ═══════════════════ ПОСТРОЕНИЕ СЦЕНЫ ═══════════════════ */
@@ -295,68 +311,66 @@ function buildWorld(scene,td){
   placed++;}
  trunks.count=crowns.count=placed;
  scene.add(trunks);scene.add(crowns);}
-function buildCarMesh(ti,li,customImg){
+const geoCache=new Map();
+function cachedGeo(key,make){let g=geoCache.get(key);if(!g){g=make();geoCache.set(key,g);}return g;}
+function boxGeo(w,h,d){return cachedGeo('b'+w+','+h+','+d,()=>new THREE.BoxGeometry(w,h,d));}
+function buildCarMesh(ti,li,customImg,ov,slot){
+ if(typeof document==='undefined'){
+  return {position:{set(){}},rotation:{y:0,z:0},userData:{}};}
  const t=TEAMS[ti];
+ slot=slot||0;
  const grp=new THREE.Group();
- const liveryTex=tex(liveryCanvas(ti,li,customImg||null));
+ const liveryTex=tex(liveryCanvas(ti,li,customImg||null,ov?{c1:ov.c1,c2:ov.c2,num:t.nums[slot]}:{num:t.nums[slot]}));
  const bodyMat=new THREE.MeshLambertMaterial({map:liveryTex});
  const dark=new THREE.MeshLambertMaterial({color:0x14161c});
  const tire=new THREE.MeshLambertMaterial({color:0x1a1a1a});
  const rim=new THREE.MeshLambertMaterial({color:0x8f96a3});
- const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);grp.add(m);return m;};
- // пол: monocoque
+ const box=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(boxGeo(w,h,d),mat);m.position.set(x,y,z);grp.add(m);return m;};
  box(1.4,0.34,5.6,bodyMat,0,0.36,0);
- // нос
  const nose=box(0.62,0.26,2.2,bodyMat,0,0.42,3.3);nose.rotation.x=0.06;
- // переднее крыло
  box(2.0,0.09,0.75,bodyMat,0,0.22,4.15);
  box(0.14,0.2,0.6,dark,-0.8,0.32,3.9);box(0.14,0.2,0.6,dark,0.8,0.32,3.9);
- // кокпит + halo
  box(0.84,0.44,1.7,dark,0,0.72,0.4);
- const halo=new THREE.Mesh(new THREE.TorusGeometry(0.5,0.055,6,12,Math.PI),dark);
+ const halo=new THREE.Mesh(cachedGeo('halo',()=>new THREE.TorusGeometry(0.5,0.055,6,12,Math.PI)),dark);
  halo.position.set(0,1.06,0.75);halo.rotation.y=Math.PI/2;grp.add(halo);
  box(0.06,0.5,0.06,dark,0,0.85,1.15);
- // шлем
- const helmet=new THREE.Mesh(new THREE.SphereGeometry(0.26,10,8),new THREE.MeshLambertMaterial({color:t.c2}));
+ const helmet=new THREE.Mesh(cachedGeo('helm',()=>new THREE.SphereGeometry(0.26,10,8)),new THREE.MeshLambertMaterial({color:t.c2}));
  helmet.position.set(0,1.02,0.15);grp.add(helmet);
- // боковые понтоны
  box(0.5,0.5,2.6,bodyMat,-0.95,0.5,-0.3);box(0.5,0.5,2.6,bodyMat,0.95,0.5,-0.3);
- // двигатель / воздухозаборник
  box(0.62,0.6,1.8,bodyMat,0,0.86,-1.15);
  box(0.3,0.34,0.5,dark,0,1.28,-0.7);
- // заднее крыло
  box(1.5,0.1,0.5,bodyMat,0,1.12,-2.5);
  box(0.09,0.6,0.4,dark,-0.6,0.82,-2.5);box(0.09,0.6,0.4,dark,0.6,0.82,-2.5);
- // диффузор
  box(1.3,0.28,0.5,dark,0,0.3,-2.7);
- // колёса
- const wheelG=new THREE.CylinderGeometry(0.52,0.52,0.44,12);
- const rimG=new THREE.CylinderGeometry(0.24,0.24,0.46,8);
- [[-0.95,1.75],[0.95,1.75],[-1.0,-1.85],[1.0,-1.85]].forEach(([wx,wz],i)=>{
+ const wheelG=cachedGeo('wheel',()=>new THREE.CylinderGeometry(0.52,0.52,0.44,12));
+ const rimG=cachedGeo('rim',()=>new THREE.CylinderGeometry(0.24,0.24,0.46,8));
+ [[-0.95,1.75],[0.95,1.75],[-1.0,-1.85],[1.0,-1.85]].forEach(([wx,wz])=>{
   const w=new THREE.Mesh(wheelG,tire);
   w.rotation.z=Math.PI/2;w.position.set(wx,0.52,wz);
   const r=new THREE.Mesh(rimG,rim);r.rotation.z=Math.PI/2;r.position.copy(w.position);
   grp.add(w);grp.add(r);});
- // тень-блоб
- const sh=new THREE.Mesh(new THREE.CircleGeometry(2.6,14),
+ const sh=new THREE.Mesh(cachedGeo('shadow',()=>new THREE.CircleGeometry(2.6,14)),
   new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.32}));
  sh.rotation.x=-Math.PI/2;sh.position.y=0.02;grp.add(sh);
  grp.userData.bodyMat=bodyMat;
  return grp;}
 
-/* ═══════════════════ ГОНКА ═══════════════════ */
-function makeRacer(td,ti,gridI,isPlayer,li,customImg){
- const mesh=buildCarMesh(ti,li,isPlayer?customImg:null);
- const gridS=(td.total-8-gridI*7+td.total)%td.total;
- const gi=(td.N-Math.round((8+gridI*7)/td.step))%td.N;
+/* ═/* ═══════════════════ ГОНКА ═══════════════════ */
+function makeRacer(td,ti,slot,gridI,isPlayer,li,customImg,ov){
+ const t=TEAMS[ti];
+ slot=slot||0;
+ const mesh=buildCarMesh(ti,li,customImg,ov,slot);
+ const gi=(td.N-Math.round((10+gridI*7)/td.step))%td.N;
  const p=td.pts[gi];
  const lat=(gridI%2===0?-2.6:2.6);
  const c={
-  ti,gridI,isPlayer,name:DRIVERS[ti],team:TEAMS[ti].name,
+  ti,slot,gridI,isPlayer,name:t.drivers[slot],team:t.name,num:t.nums[slot],
   x:p.p.x+p.n.x*lat,z:p.p.z+p.n.z*lat,h:Math.atan2(p.t.x,p.t.z),
   v:0,steer:0,si:gi,lat,lap:0,s:0,prog:0,
   lapStart:0,lastLap:0,best:Infinity,finished:false,finTime:0,
-  skill:isPlayer?1:0.865+((7-((ti*3)%9))*0.012)+Math.min(0.055,gridI*0.004),
+  skill:isPlayer?1:Math.min(1.0,0.855+(((ti*5+slot*11)%10)*0.012)+Math.min(0.05,gridI*0.0022)),
+  aggr:((ti*7+slot*3)%6)/10,
+  tyre:{cp:'M',wear:0},stint2:'S',pitNext:false,pitT:0,
   onGrass:false,wallHit:0,slide:0,
   aiOffset:(Math.random()*2-1)*1.4,aiWobble:Math.random()*10,
   mesh};
@@ -373,7 +387,7 @@ function carAheadOf(race,td,c){
  const my=raceScore(c,td);
  race.cars.forEach(o=>{
   if(o===c||o.finished)return;
-  const g=my-raceScore(o,td);
+  const g=raceScore(o,td)-my;
   if(g>0.5&&g<bg){bg=g;best=o;}});
  if(best)best.gap=bg/Math.max(20,best.v||20);
  return best;}
@@ -386,7 +400,7 @@ function ApexGame(){
  const free={yaw:0,pitch:0.35,dist:14};
  let rafId=0,lastT=0;
  const $=id=>document.getElementById(id);
- const settings={team:0,laps:3,sound:true,livery:0,custom:null};
+ const settings={team:0,driver:0,laps:3,sound:true,livery:0,custom:null,customImg:null,c1:null,c2:null,pat:-1,tyre:'M'};
  try{const sv=localStorage.getItem('apex3d_settings');if(sv)Object.assign(settings,JSON.parse(sv));}catch(e){}
  function saveSettings(){try{localStorage.setItem('apex3d_settings',JSON.stringify(settings));}catch(e){}}
 
@@ -410,10 +424,25 @@ function ApexGame(){
  /* --- гонка --- */
  function newRace(){
   if(race)race.cars.forEach(c=>scene.remove(c.mesh));
-  const order=[settings.team,...TEAMS.map((_,i)=>i).filter(i=>i!==settings.team)].slice(0,8);
-  const cars=order.map((ti,i)=>makeRacer(td,ti,i,i===0,settings.livery,i===0?settings.custom:null));
+  if(showCar){scene.remove(showCar);showCar=null;}
+  const entries=[];
+  TEAMS.forEach((t,ti)=>[0,1].forEach(slot=>{
+   const me=(ti===settings.team&&slot===settings.driver);
+   entries.push({ti,slot,q:97-Math.random()*3.2-(me?0.7:0)});}));
+  entries.sort((a,b)=>a.q-b.q);
+  const cars=entries.map((e,gi)=>{
+   const me=(e.ti===settings.team&&e.slot===settings.driver);
+   const li=me?(settings.pat>=0?settings.pat:TEAMS[e.ti].std):TEAMS[e.ti].std;
+   return makeRacer(td,e.ti,e.slot,gi,me,li,me?settings.customImg||null:null,
+    me?{c1:settings.c1,c2:settings.c2}:null);});
+  cars.forEach(c=>{
+   if(!c.isPlayer){
+    const r=Math.random(),L=settings.laps;
+    c.tyre={cp:L<=3?(r<0.6?'S':'M'):L<=8?(r<0.35?'S':r<0.8?'M':'H'):(r<0.2?'S':r<0.75?'M':'H'),wear:0};
+    c.stint2=c.tyre.cp==='S'?'M':(L>5&&Math.random()<0.5?'S':'M');}
+   else{c.tyre={cp:settings.tyre||'M',wear:0};c.stint2=settings.tyre==='S'?'M':'S';}});
   cars.forEach(c=>scene.add(c.mesh));
-  player=cars[0];
+  player=cars.find(c=>c.isPlayer)||cars[0];
   race={cars,sc:0,time:0,finished:0};
   state='count';countT=0;running=true;paused=false;lastLampCount=-1;
   $('countdownLights').classList.remove('hide');
@@ -439,12 +468,27 @@ function ApexGame(){
  let toastTimer=0;
  function toast(t){const m=$('toast');m.textContent=t;m.style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>m.style.opacity=0,1800);}
 
+ function requestPit(){
+  if(state!=='run'||!player||player.finished||player.pitT>0)return;
+  player.pitNext=true;
+  toast('🔧 Пит-стоп — заезжай на линию!');}
  function updateRace(dt){
   race.time+=dt;
   if(race.sc>0)race.sc-=dt;
   if(state==='count')updateCount(dt);
   const lock=state==='count';
   race.cars.forEach(c=>{
+   if(c.pitT>0){
+    c.pitT-=dt;
+    c.v=0;
+    const pp=td.pts[c.si];
+    const tx=pp.p.x+pp.n.x*5.6,tz=pp.p.z+pp.n.z*5.6;
+    c.x+=(tx-c.x)*Math.min(1,dt*6);c.z+=(tz-c.z)*Math.min(1,dt*6);
+    if(c.pitT<=0){
+     c.tyre={cp:c.stint2||'M',wear:0};
+     c.pitNext=false;
+     if(c.isPlayer)toast('✔ Шины заменены: '+TYRES[c.tyre.cp].label);}
+    applyMesh(c,dt);return;}
    let inp;
    if(c.isPlayer){
     inp=lock?{steer:0,throttle:0,brake:1}:inputState();}
@@ -454,8 +498,10 @@ function ApexGame(){
     inp.steer+=Math.sin(c.aiWobble*0.7+c.gridI*2)*0.03;}
    const prevS=c.s;
    stepCar(c,inp,dt,td);
+   if(!lock&&c.tyre){
+    c.tyre.wear=Math.min(1,c.tyre.wear+(c.v*dt/td.total)*0.12*TYRES[c.tyre.cp].wear*(0.55+c.slide*1.5));
+    if(!c.isPlayer&&!c.pitNext&&c.lap>=1&&c.tyre.wear>0.68)c.pitNext=true;}
    c.s=td.pts[c.si].s;
-   // круг
    if(prevS>td.total*0.85&&c.s<td.total*0.15&&!lock){
     c.lap++;
     const lt=race.time-c.lapStart;
@@ -463,15 +509,19 @@ function ApexGame(){
      c.lastLap=lt;
      if(lt<c.best){c.best=lt;if(c.isPlayer)toast('Круг: '+fmt(lt)+' 🏁');}}
     c.lapStart=race.time;
+    if(c.pitNext&&!c.finished){
+     c.pitT=c.isPlayer?4.2:3.4+Math.random()*1.4;
+     c.v=0;
+     if(c.isPlayer)toast('🔧 Пит-стоп...');
+     applyMesh(c,dt);return;}
     if(c.lap>settings.laps&&!c.finished){
      c.finished=true;c.finTime=race.time;race.finished++;
      if(c.isPlayer){msg('ФИНИШ! P'+(standings().indexOf(c)+1));}
     }}
-   // столкновения с ИИ-смещением
    applyMesh(c,dt);});
-  // коллизии
   for(let i=0;i<race.cars.length;i++)for(let j=i+1;j<race.cars.length;j++){
    const a=race.cars[i],b=race.cars[j];
+   if(a.pitT>0||b.pitT>0)continue;
    const dx=b.x-a.x,dz=b.z-a.z,d2=dx*dx+dz*dz;
    if(d2<17.5&&d2>0.0001){
     const d=Math.sqrt(d2),nx=dx/d,nz=dz/d,pen=(4.2-d)/2;
@@ -479,7 +529,6 @@ function ApexGame(){
     const f=0.5*Math.min(a.v,b.v)*0.35;
     a.v*=0.965;b.v*=0.965;
     a.x-=nx*f*dt*30;a.z-=nz*f*dt*30;b.x+=nx*f*dt*30;b.z+=nz*f*dt*30;}}
-  // Safety Car при серьёзном контакте игрока со стеной
   if(player.wallHit>0.24&&race.sc<=0&&Math.random()<0.02){race.sc=6;toast('⚠ Проверка трассы — сбросьте темп!');}
   updateHUD();}
  function standings(){
@@ -501,6 +550,8 @@ function ApexGame(){
   $('hPos').querySelector('.p').textContent=pi+1;
   const fl=race.cars.reduce((m,c)=>c.best<m?c.best:m,Infinity);
   $('hTimes').innerHTML='Тек: '+fmt(race.time-player.lapStart)+'<br>Луч: '+fmt(player.best)+'<br>Эталон: '+fmt(fl);
+   const ty=player.tyre;
+  $('hTyre').innerHTML='<span style="color:'+TYRES[ty.cp].color+'">●</span> '+TYRES[ty.cp].label+' — шина '+Math.round((1-ty.wear)*100)+'%';
   drawMinimap(st);}
  const mmPts=(()=>{
   let minx=1e9,maxx=-1e9,minz=1e9,maxz=-1e9;
@@ -586,6 +637,7 @@ function ApexGame(){
     if(n>=0&&n<CAMS.length){camMode=n;showCam();}}
    if(e.code==='KeyP')togglePause();
    if(e.code==='KeyR'&&state!=='menu')newRace();
+   if(e.code==='KeyX')requestPit();
    if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
   addEventListener('keyup',e=>keys[e.code]=false);
   const bind=(id,prop)=>{
@@ -599,6 +651,7 @@ function ApexGame(){
   bind('tLeft','left');bind('tRight','right');bind('tGas','gas');bind('tBrake','brake');
   $('tCam').addEventListener('click',()=>{camMode=(camMode+1)%CAMS.length;showCam();});
   $('tPause').addEventListener('click',togglePause);
+  $('tPit').addEventListener('click',requestPit);
   // свободная камера
   let drag=null,pinch=null;
   const cnv=$('c');
@@ -656,17 +709,74 @@ function ApexGame(){
   const g=(state==='run'&&!paused)?(0.045+inputState().throttle*0.075+rpm*0.03):0;
   eng.g.gain.setTargetAtTime(g,AC.currentTime,0.08);}
  /* --- меню --- */
+ const PALETTE=["#e10600","#ff7a00","#ffd12e","#43b02a","#00b3a4","#1e4fd8","#6a2c91","#e83e8c","#f4f4f5","#9aa3b2","#14213d","#101014"];
+ let showCar=null;
+ function refreshShowCar(){
+  if(!scene)return;
+  if(showCar){scene.remove(showCar);showCar=null;}
+  const li=settings.pat>=0?settings.pat:TEAMS[settings.team].std;
+  const ov={c1:settings.c1||null,c2:settings.c2||null,num:TEAMS[settings.team].nums[settings.driver]};
+  showCar=buildCarMesh(settings.team,li,settings.customImg||null,ov,settings.driver);
+  const p=td.pts[10];
+  showCar.position.set(p.p.x,0,p.p.z);
+  showCar.rotation.y=Math.atan2(p.t.x,p.t.z);
+  scene.add(showCar);}
+ function renderDrv(){
+  const dr=$('drvRow');dr.innerHTML='';
+  const t=TEAMS[settings.team];
+  t.drivers.forEach((nm,slot)=>{
+   const b=document.createElement('button');
+   b.className='btn small'+(slot===settings.driver?' active':'');
+   b.textContent='#'+t.nums[slot]+' '+nm;
+   b.onclick=()=>{settings.driver=slot;saveSettings();renderDrv();updateLiveryPrev();};
+   dr.appendChild(b);});}
+ function renderPatterns(){
+  const pr=$('patRow');pr.innerHTML='';
+  const mk=(label,idx)=>{
+   const b=document.createElement('button');
+   b.className='btn small'+(settings.pat===idx?' active':'');
+   b.textContent=label;
+   b.onclick=()=>{settings.pat=idx;settings.custom=null;settings.customImg=null;saveSettings();renderPatterns();updateLiveryPrev();};
+   pr.appendChild(b);};
+  mk('Командная',-1);
+  LIVERY_NAMES.forEach((n,i)=>mk(n,i));}
+ function renderColors(){
+  [['c1','colRow1'],['c2','colRow2']].forEach(([key,rid])=>{
+   const row=$(rid);row.innerHTML='';
+   PALETTE.forEach(col=>{
+    const d=document.createElement('div');
+    d.className='sw'+(settings[key]===col?' active':'');
+    d.style.background=col;
+    d.onclick=()=>{settings[key]=(settings[key]===col)?null:col;settings.custom=null;settings.customImg=null;saveSettings();renderColors();updateLiveryPrev();};
+    row.appendChild(d);});});}
+ function renderTyres(){
+  const tr2=$('tyreRow');tr2.innerHTML='';
+  ['S','M','H'].forEach(cp=>{
+   const b=document.createElement('button');
+   b.className='btn small'+(settings.tyre===cp?' active':'');
+   b.innerHTML='<span style="color:'+TYRES[cp].color+'">●</span> '+TYRES[cp].label;
+   b.onclick=()=>{settings.tyre=cp;saveSettings();renderTyres();};
+   tr2.appendChild(b);});}
  function buildMenu(){
+  if(settings.custom&&!settings.customImg){
+   const im=new Image();
+   im.onload=()=>{settings.customImg=im;updateLiveryPrev();};
+   im.src=settings.custom;}
   const tr=$('teamRow');
   TEAMS.forEach((t,i)=>{
    const d=document.createElement('div');
    d.className='teamcard'+(i===settings.team?' active':'');
    d.innerHTML='<span class="tdot" style="background:'+t.c1+'"></span>'+t.name;
-   d.onclick=()=>{settings.team=i;saveSettings();
-    [...tr.children].forEach((el,k)=>el.classList.toggle('active',k===i));updateLiveryPrev();};
+   d.onclick=()=>{settings.team=i;if(settings.driver>1)settings.driver=0;saveSettings();
+    [...tr.children].forEach((el,k)=>el.classList.toggle('active',k===i));
+    renderDrv();updateLiveryPrev();};
    tr.appendChild(d);});
+  renderDrv();
+  renderPatterns();
+  renderColors();
+  renderTyres();
   const lr=$('lapRow');
-  [3,5,8].forEach(n=>{
+  [3,5,8,12].forEach(n=>{
    const b=document.createElement('button');
    b.className='btn small'+(n===settings.laps?' active':'');
    b.textContent=n+' кругов';
@@ -682,27 +792,32 @@ function ApexGame(){
    if(!settings.sound&&eng){eng.g.gain.value=0;}};
   sr.appendChild(sb);
   updateLiveryPrev();
-  $('livNext').onclick=()=>{settings.livery=(settings.livery+1)%LIVERY_NAMES.length;settings.custom=null;saveSettings();updateLiveryPrev();};
-  $('livReset').onclick=()=>{settings.custom=null;saveSettings();updateLiveryPrev();toast('Ливрея сброшена');};
+  $('livNext').onclick=()=>{settings.pat=settings.pat>=5?-1:settings.pat+1;settings.custom=null;settings.customImg=null;saveSettings();renderPatterns();updateLiveryPrev();};
+  $('livReset').onclick=()=>{settings.custom=null;settings.customImg=null;settings.pat=-1;settings.c1=null;settings.c2=null;saveSettings();renderPatterns();renderColors();updateLiveryPrev();toast('Ливрея сброшена к командной');};
   $('livFile').addEventListener('change',e=>{
    const f=e.target.files[0];if(!f)return;
    const img=new Image();
    img.onload=()=>{
     const c=cnv(512,256);c.getContext('2d').drawImage(img,0,0,512,256);
-    settings.custom=c.toDataURL('image/png');saveSettings();updateLiveryPrev();
+    settings.custom=c.toDataURL('image/png');settings.customImg=img;saveSettings();updateLiveryPrev();
     toast('Накладка применена!');};
    img.src=URL.createObjectURL(f);});
   $('btnStart').onclick=start;
   $('btnResume').onclick=togglePause;
   $('btnRestart').onclick=newRace;
-  $('btnToMenu').onclick=()=>{paused=false;$('pauseMenu').classList.add('hide');$('menu').classList.remove('hide');state='menu';running=false;};
+  $('btnToMenu').onclick=()=>{paused=false;$('pauseMenu').classList.add('hide');$('menu').classList.remove('hide');state='menu';running=false;updateLiveryPrev();};
   $('btnAgain').onclick=newRace;
-  $('btnResMenu').onclick=()=>{$('resMenu').classList.add('hide');$('menu').classList.remove('hide');state='menu';running=false;};}
+  $('btnResMenu').onclick=()=>{$('resMenu').classList.add('hide');$('menu').classList.remove('hide');state='menu';running=false;updateLiveryPrev();};}
  function updateLiveryPrev(){
   const prev=$('livPrev');
   if(settings.custom){prev.style.background='url('+settings.custom+') center/cover';}
-  else{prev.style.background='url('+liveryCanvas(settings.team,settings.livery,null).toDataURL()+') center/cover';}
-  prev.title=LIVERY_NAMES[settings.livery%LIVERY_NAMES.length];}
+  else{
+   const li=settings.pat>=0?settings.pat:TEAMS[settings.team].std;
+   const ov={num:TEAMS[settings.team].nums[settings.driver]};
+   if(settings.c1)ov.c1=settings.c1;
+   if(settings.c2)ov.c2=settings.c2;
+   prev.style.background='url('+liveryCanvas(settings.team,li,null,ov).toDataURL()+') center/cover';}
+  refreshShowCar();}
  function start(){
   if(!renderer)initGL();
   bindInputOnce();
@@ -721,7 +836,7 @@ function ApexGame(){
   let rows='<tr><th>#</th><th>Пилот</th><th>Команда</th><th>Лучший круг</th><th>Отставание</th></tr>';
   st.forEach((c,i)=>{
    const gap=i===0?fmt(c.finTime):'+'+((c.finTime||race.time)-st[0].finTime).toFixed(1)+'с';
-   rows+='<tr'+(c.isPlayer?' class="me"':'')+'><td>'+(i+1)+'</td><td>'+c.name+(c.isPlayer?' (вы)':'')+'</td><td>'+c.team+'</td><td>'+fmt(c.best)+'</td><td>'+(c.finished?gap:'сход/круг')+'</td></tr>';});
+   rows+='<tr'+(c.isPlayer?' class="me"':'')+'><td>'+(i+1)+'</td><td>#'+c.num+' '+c.name+(c.isPlayer?' (вы)':'')+'</td><td>'+c.team+'</td><td>'+fmt(c.best)+'</td><td>'+(c.finished?gap:'сход/круг')+'</td></tr>';});
   $('resTable').innerHTML=rows;
   $('resMenu').classList.remove('hide');
   if(pi===0)beep(660,0.5);}
@@ -730,7 +845,14 @@ function ApexGame(){
   rafId=requestAnimationFrame(loop);
   const dt=Math.min(0.05,(t-lastT)/1000||0.016);
   lastT=t;
-  if(state==='menu'){return;}
+  if(state==='menu'){
+   if(showCar){
+    const a=t*0.00022;
+    const p=showCar.position;
+    camera.position.set(p.x+Math.sin(a)*9,p.y+2.8,p.z+Math.cos(a)*9);
+    camera.lookAt(p.x,0.7,p.z);}
+   renderer.render(scene,camera);
+   return;}
   if(!paused){
    updateRace(dt);
    updateCamera(dt);
@@ -743,14 +865,15 @@ function ApexGame(){
  buildMenu();
  bindInputOnce();
  initGL();
+ updateLiveryPrev();
  showCam();
  rafId=requestAnimationFrame(t=>{lastT=t;loop(t);});
  /* экспорт для тестов */
  if(typeof window==='undefined'){
-  globalThis.__test={td,buildTrackData,trackQuery,stepCar,aiControl,speedForCurvature,makeRacer,raceScore,TEAMS,CAMS};}
+  globalThis.__test={td,buildTrackData,trackQuery,stepCar,aiControl,speedForCurvature,makeRacer,raceScore,TEAMS,CAMS,TYRES};}
 }
 if(typeof document!=="undefined"){
  ApexGame();
 }else{
- globalThis.__test={buildTrackData,trackQuery,stepCar,aiControl,speedForCurvature,raceScore,carAheadOf,TEAMS,CAMS,ROAD_HALF,WALL_OFF};
+ globalThis.__test={buildTrackData,trackQuery,stepCar,aiControl,speedForCurvature,raceScore,carAheadOf,makeRacer,TEAMS,CAMS,TYRES,ROAD_HALF,WALL_OFF};
 }
