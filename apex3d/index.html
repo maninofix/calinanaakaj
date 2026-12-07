@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Apex Grand Prix 3D</title>
+<style>
+:root{--bg:#0b0d12;--panel:rgba(16,20,30,.92);--line:#2a3042;--txt:#e8ecf4;--dim:#8b93a7;--acc:#e10600;--gold:#ffd12e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+ font-family:"Segoe UI",Roboto,Arial,sans-serif;touch-action:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hide{display:none!important}
+/* ── поворот экрана ── */
+#rotate{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;
+ flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+@media (orientation:portrait){#rotate{display:flex}}
+#rotate .ph{font-size:64px;animation:rot 1.6s ease-in-out infinite}
+@keyframes rot{0%,20%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}
+/* ── HUD ── */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+.hpanel{position:absolute;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 12px}
+#hSpeed{right:calc(12px + env(safe-area-inset-right));bottom:calc(120px + env(safe-area-inset-bottom));text-align:center;min-width:110px}
+#hSpeed .v{font-size:34px;font-weight:800;line-height:1}
+#hSpeed .u{font-size:11px;color:var(--dim)}
+#hSpeed .g{font-size:13px;color:var(--gold)}
+#hLap{left:calc(12px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));font-size:14px;line-height:1.5}
+#hLap b{font-size:18px}
+#hPos{right:calc(12px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));text-align:center}
+#hPos .p{font-size:26px;font-weight:800;color:var(--gold)}
+#hPos .t{font-size:11px;color:var(--dim)}
+#hTimes{left:calc(12px + env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));font-size:12px;color:var(--dim);line-height:1.5}
+#minimap{position:absolute;right:calc(12px + env(safe-area-inset-right));top:calc(64px + env(safe-area-inset-top));
+ width:150px;height:110px;background:rgba(10,12,18,.55);border:1px solid var(--line);border-radius:10px}
+#camname{position:absolute;left:50%;transform:translateX(-50%);top:calc(10px + env(safe-area-inset-top));
+ background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:4px 14px;font-size:12px;color:var(--dim)}
+#msg{position:absolute;left:50%;top:34%;transform:translate(-50%,-50%);font-size:70px;font-weight:900;
+ color:var(--gold);text-shadow:0 2px 18px rgba(0,0,0,.7);opacity:0;transition:opacity .25s}
+#toast{position:absolute;left:50%;bottom:34%;transform:translateX(-50%);background:var(--panel);
+ border:1px solid var(--line);border-radius:8px;padding:6px 16px;font-size:14px;opacity:0;transition:opacity .3s}
+/* ── тач-управление ── */
+.tbtn{position:fixed;z-index:20;background:rgba(20,24,36,.55);border:2px solid var(--line);border-radius:16px;
+ color:var(--txt);display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:800;
+ user-select:none;-webkit-user-select:none;touch-action:none}
+.tbtn:active,.tbtn.on{background:rgba(225,6,0,.35);border-color:var(--acc)}
+#tLeft{left:calc(14px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:88px;height:88px}
+#tRight{left:calc(114px + env(safe-area-inset-left));bottom:calc(16px + env(safe-area-inset-bottom));width:88px;height:88px}
+#tBrake{right:calc(114px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:88px;height:88px;font-size:15px}
+#tGas{right:calc(14px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));width:110px;height:110px;font-size:16px;background:rgba(67,176,42,.22);border-color:#2c5c20}
+#tGas:active,#tGas.on{background:rgba(67,176,42,.5);border-color:#43b02a}
+#tCam{right:calc(14px + env(safe-area-inset-right));top:calc(120px + env(safe-area-inset-top));width:46px;height:46px;font-size:19px}
+#tPause{right:calc(70px + env(safe-area-inset-right));top:calc(120px + env(safe-area-inset-top));width:46px;height:46px;font-size:17px}
+@media (pointer:fine){.tbtn{opacity:.35}.tbtn:hover{opacity:.9}}
+/* ── меню ── */
+.menu{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(7,9,13,.88);overflow-y:auto}
+.mcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 34px;max-width:560px;width:min(92vw,560px);max-height:92vh;overflow-y:auto}
+.mcard h1{font-size:30px;color:var(--acc);letter-spacing:1px}
+.mcard h2{font-size:15px;margin:16px 0 8px;text-transform:uppercase;color:var(--dim);letter-spacing:.5px}
+.btn{background:#1b2030;border:1px solid var(--line);color:var(--txt);padding:10px 18px;border-radius:8px;
+ cursor:pointer;font-size:15px;margin:4px 6px 4px 0}
+.btn:hover{border-color:var(--acc)}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn.small{padding:6px 12px;font-size:13px}
+.btn.active{outline:2px solid var(--gold)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.dim{color:var(--dim);font-size:13px;line-height:1.5}
+.teamcard{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;
+ padding:6px 12px;margin:3px;cursor:pointer;background:#141824}
+.teamcard.active{outline:2px solid var(--gold)}
+.tdot{width:14px;height:14px;border-radius:3px}
+#resTable{width:100%;border-collapse:collapse;font-size:14px}
+#resTable td,#resTable th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}
+#resTable th{color:var(--dim);font-size:11px;text-transform:uppercase}
+tr.me td{background:rgba(255,209,46,.08)}
+.livrow{display:flex;align-items:center;gap:10px;margin:6px 0}
+.livprev{width:96px;height:48px;border-radius:6px;border:1px solid var(--line);background:#222}
+#countdownLights{position:fixed;top:16%;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:30}
+.lamp{width:26px;height:26px;border-radius:50%;background:#232838;border:2px solid #11141c}
+.lamp.red{background:#e10600;box-shadow:0 0 14px #e10600}
+.lamp.off{background:#232838}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="rotate"><div class="ph">📱</div><h2>Поверните устройство горизонтально</h2><p class="dim">Apex Grand Prix 3D — горизонтальная игра</p></div>
+
+<div id="hud" class="hide">
+  <div class="hpanel" id="hLap"></div>
+  <div class="hpanel" id="hPos"><div class="p">–</div><div class="t">ПОЗИЦИЯ</div></div>
+  <div class="hpanel" id="hTimes"></div>
+  <div class="hpanel" id="hSpeed"><div class="v">0</div><div class="g">N</div><div class="u">км/ч</div></div>
+  <canvas id="minimap" width="300" height="220"></canvas>
+  <div id="camname"></div>
+  <div id="msg"></div>
+  <div id="toast"></div>
+</div>
+
+<div id="countdownLights" class="hide">
+  <div class="lamp"></div><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div><div class="lamp"></div>
+</div>
+
+<div class="tbtn hide" id="tLeft">◄</div>
+<div class="tbtn hide" id="tRight">►</div>
+<div class="tbtn hide" id="tBrake">ТОРМ</div>
+<div class="tbtn hide" id="tGas">ГАЗ</div>
+<div class="tbtn" id="tCam" title="Камера">🎥</div>
+<div class="tbtn" id="tPause" title="Пауза">⏸</div>
+
+<div class="menu" id="menu">
+  <div class="mcard">
+    <h1>APEX GRAND PRIX 3D</h1>
+    <p class="dim">Трасса «Лаго Вердес» • открытые ассеты • работает в браузере и как APK</p>
+    <h2>Команда</h2><div class="row" id="teamRow"></div>
+    <h2>Ливрея</h2>
+    <div class="livrow">
+      <div class="livprev" id="livPrev"></div>
+      <div>
+        <button class="btn small" id="livNext">Следующий узор ›</button><br>
+        <label class="btn small" style="display:inline-block;margin-top:6px">Своя PNG-накладка
+          <input type="file" id="livFile" accept="image/png,image/*" style="display:none">
+        </label>
+        <button class="btn small" id="livReset">Сброс</button>
+      </div>
+    </div>
+    <p class="dim">Накладка применяется к болиду как текстура (как кастом-ливреи в мобильных гонках). Сохраняется в игре.</p>
+    <h2>Дистанция</h2>
+    <div class="row" id="lapRow"></div>
+    <h2>Звук</h2>
+    <div class="row" id="sndRow"></div>
+    <div style="margin-top:22px">
+      <button class="btn primary" style="font-size:18px;padding:13px 34px" id="btnStart">НА СТАРТ! →</button>
+    </div>
+    <p class="dim" style="margin-top:12px">Клавиатура: ←/→ или A/D — руль, ↑/W — газ, ↓/S — тормоз, 1–5 — камеры, R — рестарт, P — пауза. На телефоне — кнопки на экране.</p>
+  </div>
+</div>
+
+<div class="menu hide" id="pauseMenu">
+  <div class="mcard" style="text-align:center">
+    <h1 style="color:var(--txt)">ПАУЗА</h1>
+    <div style="margin:18px 0">
+      <button class="btn primary" id="btnResume">▶ Продолжить</button>
+      <button class="btn" id="btnRestart">↻ Заново</button>
+      <button class="btn" id="btnToMenu">В меню</button>
+    </div>
+    <p class="dim">Камеры: 1 — погоня, 2 — борт, 3 — ТВ, 4 — вертолёт, 5 — свободная (мышь/палец — вращение, колесо/щипок — зум)</p>
+  </div>
+</div>
+
+<div class="menu hide" id="resMenu">
+  <div class="mcard" style="min-width:min(94vw,640px)">
+    <h1 id="resTitle">ФИНИШ</h1>
+    <table id="resTable"></table>
+    <div style="margin-top:16px;text-align:center">
+      <button class="btn primary" id="btnAgain">↻ Ещё раз</button>
+      <button class="btn" id="btnResMenu">В меню</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="main.js"></script>
+<script>
+if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+</script>
+</body>
+</html>

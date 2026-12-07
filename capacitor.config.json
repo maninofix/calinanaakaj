@@ -1,0 +1,11 @@
+{
+  "appId": "com.apexgp.game",
+  "appName": "Apex GP 3D",
+  "webDir": "apex3d",
+  "android": {
+    "allowMixedContent": false
+  },
+  "server": {
+    "androidScheme": "https"
+  }
+}
