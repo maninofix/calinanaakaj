@@ -44,6 +44,22 @@ svg text{font-family:Arial,sans-serif}
 .podium{display:flex;gap:10px;margin:14px 0}
 .podium .card{flex:1;text-align:center}
 .scroll{max-height:420px;overflow-y:auto}
+#app.tvwide{max-width:1500px}
+.tvbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-bottom:10px}
+.tvbar .seg{display:flex;gap:4px;flex-wrap:wrap}
+.tvbar .seg .btn{margin:0}
+.tvwrap{position:relative;background:#07090d;border:1px solid var(--line);border-radius:12px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.tvbug{position:absolute;top:12px;left:12px;display:flex;gap:12px;align-items:center;background:rgba(10,12,18,.85);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-weight:700;font-size:14px}
+.live{color:#ff3b30;animation:blink 1.2s infinite}
+.tvlt{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:14px;background:rgba(10,12,18,.88);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:8px 14px;min-height:56px}
+.tvlt .pos{font-size:30px;font-weight:800;color:#ffd12e;min-width:48px;text-align:center}
+.tvbattle{color:#ff6b6b;font-weight:800;animation:blink 1s infinite}
+.tvtower{position:absolute;right:12px;top:12px;background:rgba(10,12,18,.88);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.tvtower table{width:auto}
+.tvtower th,.tvtower td{padding:2px 7px;font-size:12px;border-bottom:1px solid #1d2230}
+.tvtower tr.focus td{background:rgba(255,209,46,.16)}
+.tvhint{position:absolute;bottom:12px;right:12px;color:var(--dim);font-size:12px;background:rgba(10,12,18,.75);border:1px solid var(--line);border-radius:8px;padding:4px 10px;max-width:46%}
+@media(max-width:700px){.tvtower{display:none}.tvhint{display:none}.tvlt .pos{font-size:22px;min-width:36px}}
 </style>
 </head>
 <body>
@@ -52,6 +68,7 @@ svg text{font-family:Arial,sans-serif}
 "use strict";
 const TRACK={name:"Автодром Лаго Верде",country:"Италия",length:"5.24 км",corners:15,laps:52,baseLap:84.6,pitLoss:22.0,
 cornerNames:["1 Трибуна","2 Барка","3 Волта","4 Шпилька Лаго","5-6 Эссе Ривьера","7 Портоне","8 Каскада","9 Торре","10 Двойное левое","11 Серрано","12 Подъём Монастео","13 Виадук","14 Карусель Верде","15 Финале"]};
+const TRACK_D="M 220 540 L 720 540 C 800 540 850 520 860 460 C 868 410 830 380 780 380 C 720 380 700 420 650 420 C 600 420 590 360 540 330 C 490 300 430 300 400 340 C 370 380 400 430 360 460 C 320 490 250 470 220 420 C 190 370 240 330 300 300 C 360 270 420 250 430 200 C 440 150 380 120 320 130 C 250 140 180 180 150 250 C 120 320 130 420 170 480 C 190 515 200 540 220 540 Z";
 const COMPOUNDS={
  S:{id:"S",name:"Мягкие",color:"#e10600",perf:0.0,wear:0.105,optimal:16},
  M:{id:"M",name:"Средние",color:"#ffd12e",perf:0.45,wear:0.075,optimal:24},
@@ -103,7 +120,8 @@ const STRATS=[
  {id:"two",name:"Два стопа — атака",desc:"2 быстрых пит-стопа, постоянная атака. Рискованно, но быстро.",fracs:[0.3,0.62]}];
 const POINTS=[25,18,15,12,10,8,6,4,2,1];
 let S=null;
-function newGame(){S={screen:"menu",team:null,driver:null,grid:null,lap:0,clock:0,wetness:0,raining:false,sc:false,scLaps:0,playerPit:null,playerPace:"normal",speed:1,paused:false,fastest:{t:Infinity,r:null},log:[],racers:[],strat:"bal",startC:"M",timer:null};}
+function newGame(){S={screen:"menu",team:null,driver:null,grid:null,lap:0,clock:0,wetness:0,raining:false,sc:false,scLaps:0,playerPit:null,playerPace:"normal",speed:1,paused:false,fastest:{t:Infinity,r:null},log:[],racers:[],strat:"bal",startC:"M",timer:null,order:null,
+tv:{auto:true,cam:"trackside",dirCam:"trackside",focus:null,director:null,holdN:0,st:-1,stations:[],zoomW:300,tower:true,free:{x:170,y:120,w:760},camPos:{x:170,y:120,w:760},pointers:new Map(),pinch:null}};}
 function gauss(){return (Math.random()+Math.random()+Math.random()-1.5)*0.8;}
 function fmtT(t){if(!isFinite(t))return "—";const m=Math.floor(t/60);const s=t-m*60;return m+":"+s.toFixed(3).padStart(6,"0");}
 function teamOf(d){return TEAMS[d.t];}
@@ -241,6 +259,7 @@ function simulateLap(lap){
   const was=prev[r.name];
   if(was!==undefined&&i<was)addLog(r.d.name+" обгоняет "+order[was].d.name+" — "+(i+1)+"-е место!","good");});
  S.racers.forEach(r=>{if(!r.out)r.pos=order2.indexOf(r)+1;});
+ S.order=order2;
  S.clock=order2.length?order2[0].total:S.clock;
  if(S.scLaps>0){S.scLaps--;S.sc=true;if(S.scLaps===0){S.sc=false;addLog("Безопасный автомобиль в боках — гонка возобновляется!","imp");}}
  else S.sc=false;
@@ -271,11 +290,13 @@ function prepareRace(){
 function restartTimer(){
  if(S.timer)clearInterval(S.timer);
  S.timer=setInterval(()=>{
-  if(S.paused||S.screen!=="race")return;
+  if(S.paused)return;
+  if(S.screen!=="race"&&S.screen!=="tv")return;
   S.lap++;
   if(S.lap>TRACK.laps){finishRace();return;}
   simulateLap(S.lap);
-  updateRaceUI();},750/S.speed);}
+  if(S.screen==="race")updateRaceUI();
+  else if(S.screen==="tv")updateTVUI();},750/S.speed);}
 function setSpeed(s){S.speed=s;restartTimer();render();}
 function togglePause(){S.paused=!S.paused;render();}
 function setPace(p){S.playerPace=p;render();}
@@ -290,8 +311,11 @@ function render(){
  else if(S.screen==="quali")app.innerHTML=qualiHTML();
  else if(S.screen==="strategy")app.innerHTML=strategyHTML();
  else if(S.screen==="race")app.innerHTML=raceHTML();
+ else if(S.screen==="tv")app.innerHTML=tvHTML();
  else if(S.screen==="results")app.innerHTML=resultsHTML();
- if(S.screen==="race")mountRace();}
+ app.classList.toggle("tvwide",S.screen==="tv");
+ if(S.screen==="race")mountRace();
+ if(S.screen==="tv")mountTV();}
 function menuHTML(){
  return '<div class="card" style="text-align:center;padding:40px 20px">'+
  '<h1 style="color:var(--acc)">APEX GRAND PRIX</h1>'+
@@ -361,12 +385,13 @@ function raceHTML(){
  '<button class="btn small" onclick="setSpeed(1)">×1</button>'+
  '<button class="btn small" onclick="setSpeed(2)">×2</button>'+
  '<button class="btn small" onclick="setSpeed(4)">×4</button>'+
- '<button class="btn small" onclick="togglePause()" id="pausebtn"></button></div></header>'+
+ '<button class="btn small" onclick="togglePause()" id="pausebtn"></button>'+
+ '<button class="btn small" onclick="showTV()">📺 ТВ-мод</button></div></header>'+
  '<div class="layout">'+
  '<div><div class="card" style="padding:8px">'+
  '<svg id="tracksvg" viewBox="0 0 1000 620" style="width:100%;display:block">'+
- '<path d="M 220 540 L 720 540 C 800 540 850 520 860 460 C 868 410 830 380 780 380 C 720 380 700 420 650 420 C 600 420 590 360 540 330 C 490 300 430 300 400 340 C 370 380 400 430 360 460 C 320 490 250 470 220 420 C 190 370 240 330 300 300 C 360 270 420 250 430 200 C 440 150 380 120 320 130 C 250 140 180 180 150 250 C 120 320 130 420 170 480 C 190 515 200 540 220 540 Z" fill="none" stroke="#252a36" stroke-width="22" stroke-linejoin="round"/>'+
- '<path id="rpath" d="M 220 540 L 720 540 C 800 540 850 520 860 460 C 868 410 830 380 780 380 C 720 380 700 420 650 420 C 600 420 590 360 540 330 C 490 300 430 300 400 340 C 370 380 400 430 360 460 C 320 490 250 470 220 420 C 190 370 240 330 300 300 C 360 270 420 250 430 200 C 440 150 380 120 320 130 C 250 140 180 180 150 250 C 120 320 130 420 170 480 C 190 515 200 540 220 540 Z" fill="none" stroke="#454d60" stroke-width="14" stroke-linejoin="round"/>'+
+ '<path d="'+TRACK_D+'" fill="none" stroke="#252a36" stroke-width="22" stroke-linejoin="round"/>'+
+ '<path id="rpath" d="'+TRACK_D+'" fill="none" stroke="#454d60" stroke-width="14" stroke-linejoin="round"/>'+
  '<rect x="460" y="528" width="6" height="24" fill="#fff"/>'+
  '<text x="440" y="516" fill="#8b93a7" font-size="13">СТАРТ</text>'+
  '<text x="470" y="585" fill="#43b02a" font-size="15" font-weight="bold">DRS 1</text>'+
@@ -383,16 +408,7 @@ function raceHTML(){
  '<div class="tag" id="pitstatus" style="margin-top:6px"></div></div></div>'+
  '<div><div class="card"><h2>Классификация</h2><div class="scroll"><table id="standings"></table></div></div>'+
  '<div id="log" style="margin-top:10px"></div></div></div>';}
-function mountRace(){
- const g=document.getElementById("cars");
- S.dotRefs=S.racers.map(r=>{
-  const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
-  c.setAttribute("r",r.isPlayer?9:7);
-  c.setAttribute("fill",r.t.c1);
-  c.setAttribute("stroke",r.isPlayer?"#ffd12e":"#0b0d12");
-  c.setAttribute("stroke-width",r.isPlayer?3:2);
-  g.appendChild(c);return c;});
- updateRaceUI();}
+function mountRace(){mountDots();updateRaceUI();}
 function updateRaceUI(){
  if(S.screen!=="race"||!document.getElementById("standings"))return;
  const me=S.racers.find(r=>r.isPlayer);
@@ -419,18 +435,7 @@ function updateRaceUI(){
  dnf.forEach(r=>{rows+='<tr'+(r.isPlayer?' class="me"':"")+'><td>—</td><td><span class="tdot" style="background:'+r.t.c1+'"></span>'+r.d.name+'</td><td colspan="3" class="tag">Сход, круг '+r.outLap+'</td></tr>';});
  document.getElementById("standings").innerHTML=rows;
  const logEl=document.getElementById("log");
- logEl.innerHTML=S.log.map(e=>'<div class="'+e.cls+'">'+e.msg+'</div>').join("");
- const path=document.getElementById("rpath");
- if(path&&S.dotRefs){
-  const L=path.getTotalLength();
-  S.racers.forEach((r,i)=>{
-   const c=S.dotRefs[i];if(!c)return;
-   if(r.out){c.style.display="none";return;}
-   c.style.display="";
-   let f=r.finished?0.999:1-(r.total-S.clock)/Math.max(1,r.lastLap);
-   f=Math.max(0,Math.min(0.999,f));
-   const pt=path.getPointAtLength(f*L);
-   c.setAttribute("cx",pt.x);c.setAttribute("cy",pt.y);});}}
+ logEl.innerHTML=S.log.map(e=>'<div class="'+e.cls+'">'+e.msg+'</div>').join("");}
 function resultsHTML(){
  const R=S.results;
  const winner=R.fin[0];
@@ -448,7 +453,342 @@ function resultsHTML(){
  '</div>'+
  '<div class="card"><h2>Классификация и очки</h2><table><tr><th>Поз</th><th>Пилот</th><th>Команда</th><th>Время</th><th>Стопы</th><th>Очки</th></tr>'+rows+dnfRows+'</table>'+
  '<p class="tag" style="margin-top:8px">Быстрейший круг: '+(S.fastest.r?S.fastest.r.d.name+" — "+fmtT(S.fastest.t):"—")+' (+1 очко при попадании в топ-10)</p></div>';}
+// ───────────────────────── ТВ-режим ─────────────────────────
+let _tvRaf=null,_tvLast=0;
+function showTV(){
+ if(S.screen!=="race"&&S.screen!=="tv")return;
+ S.screen="tv";render();if(!S.timer)restartTimer();}
+function showRacePanel(){
+ S.screen="race";render();if(!S.timer)restartTimer();}
+function activeCam(){return S.tv.auto?S.tv.dirCam:S.tv.cam;}
+function circDist(a,b){const d=Math.abs(a-b);return Math.min(d,1-d);}
+function shortName(n){const p=n.split(" ");return p.length>1?p[0][0]+". "+p.slice(1).join(" "):n;}
+function weatherText(){
+ if(S.raining)return "Дождь "+Math.round(S.wetness*100)+"%";
+ if(S.wetness>0.05)return "Трасса подсыхает "+Math.round(S.wetness*100)+"%";
+ return "Сухо";}
+function initFrac(r){return (1-0.005*(r.grid-1)+1)%1;}
+function mountDots(){
+ const g=document.getElementById("cars");if(!g)return;
+ S.dotRefs=S.racers.map(r=>{
+  const c=document.createElementNS("http://www.w3.org/2000/svg","circle");
+  c.setAttribute("r",r.isPlayer?9:7);
+  c.setAttribute("fill",r.t.c1);
+  c.setAttribute("stroke",r.isPlayer?"#ffd12e":"#0b0d12");
+  c.setAttribute("stroke-width",r.isPlayer?3:2);
+  if(r.animFrac===undefined)r.animFrac=initFrac(r);
+  c.addEventListener("click",()=>{
+   if(S.screen==="tv"){S.tv.auto=false;S.tv.focus=r.d.name;updateTVUI();}});
+  g.appendChild(c);return c;});
+ if(typeof requestAnimationFrame!=="undefined"&&!_tvRaf)_tvRaf=requestAnimationFrame(tvFrame);}
+function tvFrame(ts){
+ _tvRaf=requestAnimationFrame(tvFrame);
+ if(!S||(S.screen!=="race"&&S.screen!=="tv")){_tvLast=ts;return;}
+ const dt=Math.min(100,(ts-_tvLast)||16);_tvLast=ts;
+ const path=document.getElementById("rpath");
+ if(!path||!S.dotRefs||!S.racers.length)return;
+ if(path._len===undefined)path._len=path.getTotalLength();
+ if(!S.paused){
+  const step=dt*S.speed/750;
+  S.racers.forEach(r=>{if(!r.out&&!r.finished)r.animFrac=(r.animFrac+step)%1;});}
+ const focus=S.screen==="tv"?tvFocusRacer():null;
+ S.racers.forEach((r,i)=>{
+  const c=S.dotRefs[i];if(!c)return;
+  if(r.out){c.style.display="none";return;}
+  c.style.display="";
+  const f=r.finished?0.999:Math.max(0,Math.min(0.999,r.animFrac));
+  const pt=path.getPointAtLength(f*path._len);
+  c.setAttribute("cx",pt.x);c.setAttribute("cy",pt.y);
+  r.pt=pt;
+  if(S.screen==="tv"){
+   const isF=r===focus;
+   c.setAttribute("stroke",isF?"#ffd12e":r.isPlayer?"#ffffff":"#0b0d12");
+   c.setAttribute("stroke-width",isF?3.5:r.isPlayer?2.5:2);
+   c.setAttribute("r",isF?9:r.isPlayer?7.5:6.5);
+  }else{
+   c.setAttribute("stroke",r.isPlayer?"#ffd12e":"#0b0d12");
+   c.setAttribute("stroke-width",r.isPlayer?3:2);}});
+ if(S.screen==="tv")tvCamera(dt);}
+// ── камеры ──
+function buildStations(){
+ const path=document.getElementById("rpath");if(!path)return;
+ const L=path.getTotalLength();
+ const ws=[460,340,300,380,320,360,300,400,330,350,310,370];
+ S.tv.stations=[];
+ for(let i=0;i<12;i++){
+  const f=i/12,pt=path.getPointAtLength(f*L);
+  S.tv.stations.push({f:f,x:pt.x,y:pt.y,w:ws[i]});}}
+function tvStationFor(frac){
+ const sts=S.tv.stations||[];if(!sts.length)return null;
+ const cur=S.tv.st;
+ if(cur>=0&&cur<sts.length&&circDist(sts[cur].f,frac)<0.038)return sts[cur];
+ let bi=0,bd=9;
+ sts.forEach((st,i)=>{const d=circDist(st.f,frac);if(d<bd){bd=d;bi=i;}});
+ S.tv.st=bi;return sts[bi];}
+function clampCam(x,y,w){
+ w=Math.max(90,Math.min(1600,w));
+ const h=w/1.6129;
+ x=Math.max(0,Math.min(1000-w,x));
+ y=Math.max(0,Math.min(620-h,y));
+ return {x:x,y:y,w:w};}
+function tvBattleGap(r){
+ const o=S.order||[];const i=o.indexOf(r);
+ return i>0?r.total-o[i-1].total:Infinity;}
+function tvFocusRacer(){
+ if(!S||!S.racers.length)return null;
+ if(S.tv.focus){
+  const r=S.racers.find(x=>x.d.name===S.tv.focus&&!x.out);
+  if(r)return r;
+  S.tv.focus=null;}
+ if(!S.tv.auto)return S.racers.find(r=>r.isPlayer&&!r.out)||null;
+ return S.tv.director||null;}
+function tvDirectorPick(){
+ const act=(S.order||[]).filter(r=>!r.out);
+ if(!act.length)return null;
+ let bg=Infinity,trail=null;
+ for(let i=1;i<act.length;i++){
+  const g=act[i].total-act[i-1].total;
+  if(g<bg){bg=g;trail=act[i];}}
+ const me=act.find(r=>r.isPlayer);
+ const cand=bg<1.6?trail:(me||act[0]);
+ const cur=S.tv.director;
+ if(cur&&!cur.out){
+  const i=act.indexOf(cur);
+  if(i>=0){
+   const gA=i>0?cur.total-act[i-1].total:Infinity;
+   const gB=i<act.length-1?act[i+1].total-cur.total:Infinity;
+   if((i===0||Math.min(gA,gB)<2.2)&&S.tv.holdN<8){S.tv.holdN++;return cur;}}}
+ S.tv.holdN=0;return cand;}
+function tvCamera(dt){
+ const svg=document.getElementById("tracksvg");if(!svg)return;
+ const focus=tvFocusRacer();
+ if(S.tv.auto){
+  const g=focus?tvBattleGap(focus):Infinity;
+  S.tv.dirCam=(focus&&g<0.85)?"chase":"trackside";}
+ const cam=activeCam();
+ let box;
+ if(cam==="overview")box=clampCam(0,0,1000);
+ else if(cam==="trackside"){
+  const frac=focus&&focus.animFrac!==undefined?focus.animFrac:0;
+  const st=tvStationFor(frac);
+  box=st?clampCam(st.x-st.w/2,st.y-st.w/2/1.6129,st.w):clampCam(0,0,1000);}
+ else if(cam==="free")box=clampCam(S.tv.free.x,S.tv.free.y,S.tv.free.w);
+ else{
+  const w=cam==="onboard"?120:S.tv.zoomW;
+  let tx=S.tv.camPos.x,ty=S.tv.camPos.y;
+  if(focus&&focus.pt){tx=focus.pt.x-w/2;ty=focus.pt.y-w/2/1.6129;}
+  const k=1-Math.exp(-dt/150);
+  S.tv.camPos.x+=(tx-S.tv.camPos.x)*k;
+  S.tv.camPos.y+=(ty-S.tv.camPos.y)*k;
+  S.tv.camPos.w+=(w-S.tv.camPos.w)*k;
+  box=clampCam(S.tv.camPos.x,S.tv.camPos.y,S.tv.camPos.w);}
+ if(cam==="free"){S.tv.free.x=box.x;S.tv.free.y=box.y;S.tv.free.w=box.w;}
+ else{S.tv.camPos.x=box.x;S.tv.camPos.y=box.y;S.tv.camPos.w=box.w;}
+ svg.setAttribute("viewBox",box.x+" "+box.y+" "+box.w+" "+(box.w/1.6129));}
+// ── управление ──
+function tvSetCam(m){
+ if(m==="dir")S.tv.auto=true;
+ else{S.tv.auto=false;S.tv.cam=m;}
+ updateTVUI();}
+function tvFocusSel(v){
+ if(!v){S.tv.focus=null;S.tv.auto=true;}
+ else{S.tv.focus=v;S.tv.auto=false;}
+ updateTVUI();}
+function tvFreeZoomKeep(cx,cy,w){
+ w=Math.max(90,Math.min(1600,w));
+ S.tv.free.w=w;S.tv.free.x=cx-w/2;S.tv.free.y=cy-w/1.6129/2;}
+function tvZoom(v){
+ S.tv.zoomW=+v;
+ if(activeCam()==="free")tvFreeZoomKeep(S.tv.free.x+S.tv.free.w/2,S.tv.free.y+S.tv.free.w/1.6129/2,+v);}
+function tvToggleTower(){S.tv.tower=!S.tv.tower;updateTVUI();}
+function tvFs(){
+ const el=document.getElementById("tvwrap");
+ if(document.fullscreenElement){document.exitFullscreen();}
+ else if(el&&el.requestFullscreen)el.requestFullscreen();}
+function tvKeys(e){
+ if(!S||S.screen!=="tv")return;
+ const k=e.key;
+ if(k===" "){e.preventDefault();togglePause();return;}
+ if(k==="Escape"){showRacePanel();return;}
+ if(k>="1"&&k<="6"){tvSetCam(["dir","overview","trackside","chase","onboard","free"][+k-1]);return;}
+ if(k==="t"||k==="T"||k==="е"||k==="Е"){tvToggleTower();return;}
+ if(activeCam()==="free"){
+  const st=S.tv.free.w*0.18;
+  const cx=S.tv.free.x+S.tv.free.w/2,cy=S.tv.free.y+S.tv.free.w/1.6129/2;
+  if(k==="ArrowLeft"){e.preventDefault();S.tv.free.x-=st;}
+  else if(k==="ArrowRight"){e.preventDefault();S.tv.free.x+=st;}
+  else if(k==="ArrowUp"){e.preventDefault();S.tv.free.y-=st;}
+  else if(k==="ArrowDown"){e.preventDefault();S.tv.free.y+=st;}
+  else if(k==="+"||k==="="){tvFreeZoomKeep(cx,cy,S.tv.free.w*0.85);}
+  else if(k==="-"||k==="_"){tvFreeZoomKeep(cx,cy,S.tv.free.w*1.18);}}}
+function tvPtrDown(e){
+ if(!S||S.screen!=="tv"||activeCam()!=="free")return;
+ if(e.currentTarget.setPointerCapture)e.currentTarget.setPointerCapture(e.pointerId);
+ S.tv.pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(S.tv.pointers.size===2){
+  const a=[...S.tv.pointers.values()];
+  S.tv.pinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,w:S.tv.free.w};}}
+function tvPtrMove(e){
+ const p=S.tv.pointers.get(e.pointerId);
+ if(!p||!S||S.screen!=="tv"||activeCam()!=="free")return;
+ if(S.tv.pointers.size>=2&&S.tv.pinch){
+  p.x=e.clientX;p.y=e.clientY;
+  const a=[...S.tv.pointers.values()];
+  const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;
+  tvFreeZoomKeep(S.tv.free.x+S.tv.free.w/2,S.tv.free.y+S.tv.free.w/1.6129/2,S.tv.pinch.w*S.tv.pinch.d/d);
+ }else{
+  const svg=document.getElementById("tracksvg");
+  const k=S.tv.free.w/Math.max(1,(svg&&svg.clientWidth)||1000);
+  S.tv.free.x-=(e.clientX-p.x)*k;
+  S.tv.free.y-=(e.clientY-p.y)*k;
+  p.x=e.clientX;p.y=e.clientY;}}
+function tvPtrUp(e){
+ if(!S)return;
+ S.tv.pointers.delete(e.pointerId);
+ if(S.tv.pointers.size<2)S.tv.pinch=null;}
+function tvWheel(e){
+ if(!S||S.screen!=="tv")return;
+ const cam=activeCam();
+ if(cam!=="free"&&cam!=="chase"&&cam!=="onboard")return;
+ e.preventDefault();
+ const f=e.deltaY>0?1.12:1/1.12;
+ if(cam==="free"){
+  const svg=document.getElementById("tracksvg");
+  const r=svg.getBoundingClientRect();
+  const sx=S.tv.free.x+(e.clientX-r.left)/Math.max(1,r.width)*S.tv.free.w;
+  const sy=S.tv.free.y+(e.clientY-r.top)/Math.max(1,r.width)*S.tv.free.w;
+  const w=Math.max(90,Math.min(1600,S.tv.free.w*f));
+  S.tv.free.x=sx-(sx-S.tv.free.x)*w/S.tv.free.w;
+  S.tv.free.y=sy-(sy-S.tv.free.y)*w/S.tv.free.w;
+  S.tv.free.w=w;
+ }else if(cam==="chase"){
+  S.tv.zoomW=Math.max(100,Math.min(700,S.tv.zoomW*f));
+  const sl=document.getElementById("tvzoom");
+  if(sl)sl.value=S.tv.zoomW;}}
+// ── отрисовка ТВ ──
+function camBtn(id,label){
+ return '<button class="btn small" id="cam-'+id+'" onclick="tvSetCam(\''+id+'\')">'+label+'</button>';}
+function tvHTML(){
+ const me=S.racers.find(r=>r.isPlayer);
+ const focusSel='<select id="tvfocus" class="btn small" onchange="tvFocusSel(this.value)" style="max-width:220px">'+
+  '<option value="">🎬 Авто-директор</option>'+
+  S.racers.filter(r=>!r.out).sort((a,b)=>a.pos-b.pos)
+   .map(r=>'<option value="'+r.d.name+'">P'+r.pos+' '+r.d.name+'</option>').join("")+'</select>';
+ const paceNames={conserve:"Экономить",normal:"Норма",attack:"Атака"};
+ const paces=["conserve","normal","attack"].map(p=>'<button class="btn small" id="tpace-'+p+'" onclick="setPace(\''+p+'\')">'+paceNames[p]+'</button>').join("");
+ const pits=["S","M","H","I","W"].map(c=>'<button class="btn small" id="tpit-'+c+'" onclick="requestPit(\''+c+'\')"><span class="tire" style="background:'+COMPOUNDS[c].color+'">'+c+'</span></button>').join("");
+ return '<div class="tvbar">'+
+  '<b style="font-size:15px">📺 ТВ-режим</b>'+
+  '<div class="seg">'+camBtn("dir","🎬 Директор")+camBtn("overview","Обзор")+camBtn("trackside","Трасса")+camBtn("chase","Погоня")+camBtn("onboard","Борт")+camBtn("free","Свободная")+'</div>'+
+  focusSel+
+  '<span class="tag">Зум</span><input type="range" id="tvzoom" min="100" max="700" step="10" value="'+S.tv.zoomW+'" oninput="tvZoom(this.value)" style="width:120px;vertical-align:middle">'+
+  '<button class="btn small" id="towbtn" onclick="tvToggleTower()">Тайминг</button>'+
+  '<span style="flex:1"></span>'+
+  '<button class="btn small" onclick="togglePause()" id="tvpausebtn"></button>'+
+  '<button class="btn small" onclick="setSpeed(1)">×1</button>'+
+  '<button class="btn small" onclick="setSpeed(2)">×2</button>'+
+  '<button class="btn small" onclick="setSpeed(4)">×4</button>'+
+  '<button class="btn small" onclick="tvFs()">⛶ Полный экран</button>'+
+  '<button class="btn small primary" onclick="showRacePanel()">⧉ Панель менеджера</button>'+
+  '</div>'+
+  '<details class="card" style="margin-bottom:10px"><summary style="cursor:pointer">Управление пилотом'+(me?" — "+me.d.name:"")+'</summary>'+
+  '<div class="flex wrap" style="margin-top:8px"><span class="tag">Темп:</span>'+paces+'</div>'+
+  '<div class="flex wrap" style="margin-top:6px"><span class="tag">Пит-стоп на след. круге:</span>'+pits+
+  '<button class="btn small" onclick="requestPit(S.playerPit);S.playerPit=null;">Отмена</button></div>'+
+  '<div class="tag" id="tvpit" style="margin-top:6px"></div></details>'+
+  '<div class="tvwrap" id="tvwrap">'+
+  '<svg id="tracksvg" viewBox="0 0 1000 620" style="width:100%;display:block;touch-action:none">'+
+  '<path d="'+TRACK_D+'" fill="none" stroke="#252a36" stroke-width="22" stroke-linejoin="round"/>'+
+  '<path id="rpath" d="'+TRACK_D+'" fill="none" stroke="#454d60" stroke-width="14" stroke-linejoin="round"/>'+
+  '<rect x="460" y="528" width="6" height="24" fill="#fff"/>'+
+  '<text x="440" y="516" fill="#8b93a7" font-size="13">СТАРТ</text>'+
+  '<text x="470" y="585" fill="#43b02a" font-size="15" font-weight="bold">DRS 1</text>'+
+  '<text x="250" y="270" fill="#43b02a" font-size="15" font-weight="bold">DRS 2</text>'+
+  '<g id="cars"></g></svg>'+
+  '<div class="tvbug" id="tvbug"></div>'+
+  '<div class="tvlt" id="tvlt" style="display:none"></div>'+
+  '<div class="tvtower" id="tvtower"></div>'+
+  '<div class="tvhint" id="tvhint"></div>'+
+  '</div>';}
+function mountTV(){
+ mountDots();buildStations();
+ S.tv.st=-1;
+ const svg=document.getElementById("tracksvg");
+ if(svg){
+  S.tv.pointers=new Map();S.tv.pinch=null;
+  svg.addEventListener("pointerdown",tvPtrDown);
+  svg.addEventListener("pointermove",tvPtrMove);
+  svg.addEventListener("pointerup",tvPtrUp);
+  svg.addEventListener("pointercancel",tvPtrUp);
+  svg.addEventListener("wheel",tvWheel,{passive:false});}
+ updateTVUI();}
+function tvLT(){
+ const lt=document.getElementById("tvlt");if(!lt)return;
+ const f=tvFocusRacer();
+ if(!f){lt.style.display="none";return;}
+ lt.style.display="";
+ const order=S.order||[];
+ const i=order.indexOf(f);
+ const gapA=i>0?f.total-order[i-1].total:Infinity;
+ const gap=i<=0?"ЛИДЕР":"+"+gapA.toFixed(1);
+ lt.innerHTML='<div class="pos">P'+f.pos+'</div>'+helmetSVG(f.d,40)+
+  '<div><div style="font-weight:700">'+f.d.name+(f.isPlayer?' <span style="color:#ffd12e">(вы)</span>':"")+'</div>'+
+  '<div class="tag"><span class="tdot" style="background:'+f.t.c1+'"></span>'+f.t.n+' • '+tireChip(f.tire,f.tireAge)+' '+f.tireAge+' кр. • стопов: '+f.stops+'</div></div>'+
+  '<div style="text-align:center"><div style="font-weight:700">'+gap+'</div><div class="tag">интервал</div></div>'+
+  '<div style="text-align:center"><div style="font-weight:700">'+(isFinite(f.bestLap)?fmtT(f.bestLap):"—")+'</div><div class="tag">лучший круг</div></div>'+
+  (gapA<0.8?'<div class="tvbattle">⚔ БОРЬБА</div>':"");}
+function updateTVUI(){
+ if(typeof document==="undefined")return;
+ if(!S||S.screen!=="tv")return;
+ const bug=document.getElementById("tvbug");
+ if(!bug)return;
+ bug.innerHTML='<span class="live">● LIVE</span><span>КРУГ '+Math.min(S.lap,TRACK.laps)+"/"+TRACK.laps+'</span><span class="tag">'+weatherText()+'</span>'+(S.sc?'<span class="sc-badge">SAFETY CAR</span>':"");
+ const act=S.tv.auto?"dir":S.tv.cam;
+ ["dir","overview","trackside","chase","onboard","free"].forEach(m=>{
+  const b=document.getElementById("cam-"+m);
+  if(b)b.className="btn small"+(act===m?" active":"");});
+ const tb=document.getElementById("towbtn");
+ if(tb)tb.className="btn small"+(S.tv.tower?" active":"");
+ const pb=document.getElementById("tvpausebtn");
+ if(pb)pb.textContent=S.paused?"▶ Продолжить":"⏸ Пауза";
+ if(S.tv.auto)S.tv.director=tvDirectorPick();
+ const sel=document.getElementById("tvfocus");
+ if(sel){
+  sel.innerHTML='<option value="">🎬 Авто-директор</option>'+
+   S.racers.filter(r=>!r.out).sort((a,b)=>a.pos-b.pos)
+    .map(r=>'<option value="'+r.d.name+'">P'+r.pos+' '+r.d.name+'</option>').join("");
+  sel.value=S.tv.focus||"";
+  if(sel.selectedIndex<0)sel.value="";}
+ const tw=document.getElementById("tvtower");
+ if(tw){
+  if(!S.tv.tower)tw.style.display="none";
+  else{
+   tw.style.display="";
+   const order=S.order||[];
+   const fR=tvFocusRacer();
+   let rows='<table><tr><th></th><th>Пилот</th><th>Инт</th><th>Ш</th></tr>';
+   order.slice(0,10).forEach((r,i)=>{
+    const gap=i===0?"Лид":"+"+(r.total-order[0].total).toFixed(1);
+    rows+='<tr'+(r===fR?' class="focus"':r.isPlayer?' class="me"':'')+'><td>'+(i+1)+'</td><td><span class="tdot" style="background:'+r.t.c1+'"></span>'+shortName(r.d.name)+'</td><td>'+gap+'</td><td>'+r.tire+'</td></tr>';});
+   tw.innerHTML=rows+'</table>';}}
+ tvLT();
+ const ps=document.getElementById("tvpit");
+ if(ps){
+  const me=S.racers.find(r=>r.isPlayer);
+  ps.textContent=me?(me.out?"Ваш пилот сошёл":me.finished?"Ваш пилот финишировал":S.playerPit?"Запрошен пит-стоп: "+COMPOUNDS[S.playerPit].name:"Стопов: "+me.stops+" • шины: "+me.tireAge+" кр."):"";}
+ const hint=document.getElementById("tvhint");
+ if(hint)hint.textContent=activeCam()==="free"?"ЛКМ/палец — панорама • колесо/щипок — зум • стрелки, +/−":"Клавиши: 1–6 — камеры • T — тайминг • Space — пауза • Esc — панель";
+ const sl=document.getElementById("tvzoom");
+ if(sl&&document.activeElement!==sl)sl.value=S.tv.zoomW;
+ ["conserve","normal","attack"].forEach(p=>{
+  const b=document.getElementById("tpace-"+p);
+  if(b)b.className="btn small"+(S.playerPace===p?" active":"");});
+ ["S","M","H","I","W"].forEach(c=>{
+  const b=document.getElementById("tpit-"+c);
+  if(b)b.className="btn small"+(S.playerPit===c?" active":"");});}
+
 if(typeof document!=="undefined"){
+ document.addEventListener("keydown",tvKeys);
  newGame();
  showMenu();
 }else{
