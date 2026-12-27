@@ -48,5 +48,15 @@
 Проект Capacitor лежит в `android/`. Собрать локально: `npm install && npm run apk` (нужны JDK 17 и Android SDK) → `android/app/build/outputs/apk/debug/app-debug.apk`.
 Либо вручную запустите workflow **Android APK** (Actions → Android APK → Run workflow) — он соберёт APK и приложит его к Release. Debug-APK ставится на любое устройство Android 6+ («установка из неизвестных источников»).
 
+Локальная сборка теперь требует Rust stable и Android NDK: `rustup target add aarch64-linux-android armv7-linux-androideabi i686-linux-android x86_64-linux-android`, затем `npm install && npm run apk`. Gradle автоматически соберёт native library клавиатуры для всех ABI.
+
+### Apex Keys —Rust-клавиатура в APK
+APK содержит отдельный системный метод ввода **Apex Keys**. Включите его в Android: **Настройки → Систему → Языки и ввод → Клавиатура на экране → Apex Keys**, после чего выберите её текущим способом ввода.
+
+- Rust-ядро (`rust/keyboard/`) формирует раскладки и обрабатывает состояние Shift/Caps; JNI связывает его с native Android IME.
+- Поддерживаются QWERTY, AZERTY, QWERTZ, русская раскладка и отдельный слой символов.
+- Кнопка **SET** открывает настройки: раскладка, четыре темы, звук и вибрация. **LAY** переключает раскладку, **?123/ABC** — символы, **HIDE** скрывает клавиатуру.
+- Ввод обрабатывается offline; клавиатура не имеет сетевых разрешений и не отправляет текст.
+
 ## Ещё
 - [Антистресс](antistress.html) — пупырка, мнушка и неоновые каляки. Открывается там же, на GitHub Pages.

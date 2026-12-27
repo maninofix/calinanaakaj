@@ -4,4 +4,13 @@
     <string name="title_activity_main">Apex GP 3D</string>
     <string name="package_name">com.apexgp.game</string>
     <string name="custom_url_scheme">com.apexgp.game</string>
+    <string name="keyboard_name">Apex Keys</string>
+    <string name="keyboard_subtype">Apex Keys — Rust</string>
+    <string name="keyboard_settings_title">Настройка Apex Keys</string>
+    <string name="keyboard_settings_description">Выберите раскладку и оформление. Клавиатура работает offline и не отправляет вводимый текст.</string>
+    <string name="keyboard_layout_label">Раскладка</string>
+    <string name="keyboard_theme_label">Тема</string>
+    <string name="keyboard_sound_label">Звук клавиш</string>
+    <string name="keyboard_vibration_label">Вибрация</string>
+    <string name="keyboard_open_settings">Открыть системные настройки ввода</string>
 </resources>
