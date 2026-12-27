@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 
+def rustKeyboardDir = file('../../rust/keyboard')
+def rustJniLibsDir = file("$buildDir/rustJniLibs")
+
 android {
     namespace "com.apexgp.game"
     compileSdk rootProject.ext.compileSdkVersion
@@ -14,6 +17,11 @@ android {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    sourceSets {
+        main {
+            jniLibs.srcDir rustJniLibsDir
         }
     }
     buildTypes {
@@ -43,6 +51,26 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+tasks.register('buildRustKeyboard', Exec) {
+    group = 'build'
+    workingDir rustKeyboardDir
+    def shell = System.getProperty('os.name').toLowerCase().contains('windows') ? 'sh' : 'bash'
+    commandLine shell, 'build-android.sh', rustJniLibsDir.absolutePath
+    inputs.files(fileTree(rustKeyboardDir) {
+        include 'src/**'
+        include 'Cargo.toml'
+        include 'Cargo.lock'
+        include 'build-android.sh'
+    })
+    outputs.files(fileTree(rustJniLibsDir) {
+        include '**/*.so'
+    })
+}
+
+tasks.named('preBuild') {
+    dependsOn tasks.named('buildRustKeyboard')
+}
 
 try {
     def servicesJSON = file('google-services.json')
