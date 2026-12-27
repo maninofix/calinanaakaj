@@ -191,7 +191,7 @@ public final class KeyboardView extends View {
             if (soundEnabled) {
                 AudioManager audio = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
                 if (audio != null) {
-                    audio.playSoundEffect(AudioManager.FX_KEYPRESS);
+                    audio.playSoundEffect(AudioManager.FX_KEY_CLICK);
                 }
             }
             listener.onKeyAction(action, text);

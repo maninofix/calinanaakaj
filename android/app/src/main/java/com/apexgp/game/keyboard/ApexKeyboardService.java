@@ -68,15 +68,20 @@ public final class ApexKeyboardService extends InputMethodService implements Key
                 break;
             case "backspace":
                 if (!connection.deleteSurroundingText(1, 0)) {
-                    sendDownUpKeyEvent(KeyEvent.KEYCODE_DEL);
+                    sendKeyEvent(connection, KeyEvent.KEYCODE_DEL);
                 }
                 break;
             case "enter":
-                sendDownUpKeyEvent(KeyEvent.KEYCODE_ENTER);
+                sendKeyEvent(connection, KeyEvent.KEYCODE_ENTER);
                 break;
             default:
                 break;
         }
+    }
+
+    private void sendKeyEvent(InputConnection connection, int keyCode) {
+        connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, keyCode));
+        connection.sendKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, keyCode));
     }
 
     @Override

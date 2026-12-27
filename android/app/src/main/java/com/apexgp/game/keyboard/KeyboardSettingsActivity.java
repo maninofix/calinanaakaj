@@ -1,5 +1,7 @@
 package com.apexgp.game.keyboard;
 
+import com.apexgp.game.R;
+
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
